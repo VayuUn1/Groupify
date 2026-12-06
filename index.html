@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Group Maker</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 0 20px;
+      color: #222;
+      background-color: #f9fafb;
+    }
+    h1 { color: #0969da; }
+    label { display: block; font-weight: 600; margin-top: 15px; }
+    textarea, input {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      box-sizing: border-box;
+      font-size: 16px;
+    }
+    button {
+      margin-top: 20px;
+      padding: 12px 20px;
+      background-color: #0969da;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:hover { background-color: #0757b8; }
+    .results {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 15px;
+      margin-top: 25px;
+    }
+    .group-card {
+      background: white;
+      padding: 15px;
+      border-radius: 8px;
+      border: 1px solid #e1e4e8;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .group-card h3 { margin-top: 0; color: #0969da; font-size: 18px; }
+    .group-card ul { padding-left: 20px; margin-bottom: 0; }
+  </style>
+</head>
+<body>
+
+  <h1>Group Maker</h1>
+  <p>Enter items separated by commas or new lines, then choose how many groups to create.</p>
+
+  <label for="items">Items List:</label>
+  <textarea id="items" rows="4" placeholder="Apple, Orange, Banana"></textarea>
+
+  <label for="groupCount">Number of Groups:</label>
+  <input type="number" id="groupCount" value="2" min="1">
+
+  <button onclick="makeGroups()">Generate Groups</button>
+
+  <div id="output" class="results"></div>
+
+  <script>
+    function makeGroups() {
+      const rawText = document.getElementById('items').value;
+      const numGroups = parseInt(document.getElementById('groupCount').value);
+      const output = document.getElementById('output');
+
+      // Split by comma or new line and remove empty entries
+      let items = rawText.split(/[\n,]+/).map(item => item.trim()).filter(item => item !== "");
+
+      if (items.length === 0 || isNaN(numGroups) || numGroups < 1) {
+        output.innerHTML = "<p>Please enter at least one item and a valid group number.</p>";
+        return;
+      }
+
+      // Shuffle items randomly (Fisher-Yates shuffle)
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+
+      // Create empty group arrays
+      const groups = Array.from({ length: numGroups }, () => []);
+
+      // Distribute items one by one across groups (handles uneven numbers automatically)
+      items.forEach((item, index) => {
+        groups[index % numGroups].push(item);
+      });
+
+      // Render group cards
+      output.innerHTML = groups.map((group, idx) => `
+        <div class="group-card">
+          <h3>Group ${idx + 1}</h3>
+          <ul>
+            ${group.length ? group.map(member => `<li>${member}</li>`).join('') : '<li><em>Empty</em></li>'}
+          </ul>
+        </div>
+      `).join('');
+    }
+  </script>
+
+</body>
+</html>
