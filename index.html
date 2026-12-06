@@ -7,14 +7,16 @@
   <style>
     body {
       font-family: system-ui, sans-serif;
-      max-width: 600px;
+      max-width: 650px;
       margin: 40px auto;
       padding: 0 20px;
       color: #222;
       background-color: #f9fafb;
     }
-    h1 { color: #0969da; }
+    h1 { color: #0969da; margin-bottom: 5px; }
+    p.subtitle { color: #555; margin-top: 0; }
     label { display: block; font-weight: 600; margin-top: 15px; }
+    small { color: #666; font-weight: normal; display: block; margin-top: 2px; }
     textarea, input {
       width: 100%;
       padding: 10px;
@@ -23,7 +25,14 @@
       border-radius: 6px;
       box-sizing: border-box;
       font-size: 16px;
+      font-family: inherit;
     }
+    .row {
+      display: flex;
+      gap: 15px;
+      align-items: flex-end;
+    }
+    .row > div { flex: 1; }
     button {
       margin-top: 20px;
       padding: 12px 20px;
@@ -32,12 +41,22 @@
       border: none;
       border-radius: 6px;
       font-size: 16px;
+      font-weight: 600;
       cursor: pointer;
+      width: 100%;
     }
     button:hover { background-color: #0757b8; }
+    .warning {
+      background-color: #fff8c5;
+      border: 1px solid #d4a72c;
+      color: #6e5000;
+      padding: 12px;
+      border-radius: 6px;
+      margin-top: 20px;
+    }
     .results {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 15px;
       margin-top: 25px;
     }
@@ -55,48 +74,100 @@
 <body>
 
   <h1>Group Maker</h1>
-  <p>Enter items separated by commas or new lines, then choose how many groups to create.</p>
+  <p class="subtitle">Fast, fair random groups with smart separation rules.</p>
 
-  <label for="items">Items List:</label>
-  <textarea id="items" rows="4" placeholder="Apple, Orange, Banana"></textarea>
+  <label for="items">Items List
+    <small>Separate with commas or new lines</small>
+  </label>
+  <textarea id="items" rows="3" placeholder="1, 2, 3, 4, 5"></textarea>
 
-  <label for="groupCount">Number of Groups:</label>
-  <input type="number" id="groupCount" value="2" min="1">
+  <div class="row">
+    <div>
+      <label for="avoidPairs">Keep Apart (Optional)
+        <small>One pair per line, separated by a comma</small>
+      </label>
+      <textarea id="avoidPairs" rows="2" placeholder="2, 4"></textarea>
+    </div>
+    <div style="max-width: 160px;">
+      <label for="groupCount">Groups</label>
+      <input type="number" id="groupCount" value="2" min="1">
+    </div>
+  </div>
 
   <button onclick="makeGroups()">Generate Groups</button>
 
+  <div id="message"></div>
   <div id="output" class="results"></div>
 
   <script>
+    function shuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function isValid(groups, avoidList) {
+      for (const group of groups) {
+        // Normalize to lowercase so "apple" and "Apple" match
+        const lowerGroup = group.map(item => item.toLowerCase());
+        for (const [a, b] of avoidList) {
+          if (lowerGroup.includes(a) && lowerGroup.includes(b)) {
+            return false; // Found a forbidden pair in the same group
+          }
+        }
+      }
+      return true;
+    }
+
     function makeGroups() {
       const rawText = document.getElementById('items').value;
+      const rawAvoid = document.getElementById('avoidPairs').value;
       const numGroups = parseInt(document.getElementById('groupCount').value);
       const output = document.getElementById('output');
+      const message = document.getElementById('message');
 
-      // Split by comma or new line and remove empty entries
-      let items = rawText.split(/[\n,]+/).map(item => item.trim()).filter(item => item !== "");
+      message.innerHTML = "";
+      output.innerHTML = "";
+
+      const items = rawText.split(/[\n,]+/).map(i => i.trim()).filter(i => i !== "");
 
       if (items.length === 0 || isNaN(numGroups) || numGroups < 1) {
-        output.innerHTML = "<p>Please enter at least one item and a valid group number.</p>";
+        message.innerHTML = `<div class="warning">Please enter at least one item and a valid number of groups.</div>`;
         return;
       }
 
-      // Shuffle items randomly (Fisher-Yates shuffle)
-      for (let i = items.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [items[i], items[j]] = [items[j], items[i]];
+      // Parse "Keep Apart" pairs (each line is a pair like "2, 4")
+      const avoidList = rawAvoid
+        .split('\n')
+        .map(line => line.split(',').map(s => s.trim().toLowerCase()).filter(s => s !== ""))
+        .filter(pair => pair.length >= 2);
+
+      let validGroups = null;
+
+      // Try up to 500 random shuffles to satisfy all separation rules
+      for (let attempt = 0; attempt < 500; attempt++) {
+        const shuffled = shuffle(items);
+        const groups = Array.from({ length: numGroups }, () => []);
+
+        shuffled.forEach((item, index) => {
+          groups[index % numGroups].push(item);
+        });
+
+        if (isValid(groups, avoidList)) {
+          validGroups = groups;
+          break;
+        }
       }
 
-      // Create empty group arrays
-      const groups = Array.from({ length: numGroups }, () => []);
+      if (!validGroups) {
+        message.innerHTML = `<div class="warning">Could not separate those items with ${numGroups} group(s). Try adding more groups or fewer rules.</div>`;
+        return;
+      }
 
-      // Distribute items one by one across groups (handles uneven numbers automatically)
-      items.forEach((item, index) => {
-        groups[index % numGroups].push(item);
-      });
-
-      // Render group cards
-      output.innerHTML = groups.map((group, idx) => `
+      output.innerHTML = validGroups.map((group, idx) => `
         <div class="group-card">
           <h3>Group ${idx + 1}</h3>
           <ul>
