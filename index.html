@@ -8,19 +8,20 @@
     * { box-sizing: border-box; }
     body { font-family: system-ui, sans-serif; max-width: 650px; margin: 40px auto; padding: 0 20px; background: #f6f8fa; color: #1f2328; }
     .hidden { display: none !important; }
-    .btn { padding: 10px 16px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .btn { padding: 10px 14px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
     .blue { background: #0969da; color: #fff; }
     .green { background: #1a7f37; color: #fff; }
     .gray { background: #e1e4e8; color: #24292f; }
     .red { background: #cf222e; color: #fff; }
-    .card { background: #fff; padding: 24px; border-radius: 12px; border: 1px solid #d0d7de; margin-bottom: 14px; }
+    .card { background: #fff; padding: 22px; border-radius: 12px; border: 1px solid #d0d7de; margin-bottom: 14px; }
     .center { text-align: center; padding: 60px 20px; margin-top: 50px; }
     .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 10px; }
     label { display: block; font-weight: 600; margin-top: 14px; }
     small { color: #57606a; font-weight: normal; display: block; }
-    textarea, input { width: 100%; padding: 10px; margin-top: 6px; border: 1px solid #d0d7de; border-radius: 6px; font-size: 15px; font-family: inherit; }
-    .row { display: flex; gap: 12px; }
+    textarea, input { width: 100%; padding: 9px; margin-top: 5px; border: 1px solid #d0d7de; border-radius: 6px; font-size: 15px; font-family: inherit; }
+    .row { display: flex; gap: 10px; align-items: flex-end; }
     .row > div { flex: 1; }
+    .num-box { background: #f6f8fa; padding: 12px; border-radius: 8px; border: 1px solid #d0d7de; margin-top: 10px; }
     .warn { background: #fff8c5; border: 1px solid #d4a72c; color: #6e5000; padding: 12px; border-radius: 6px; margin-top: 16px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 20px; }
     .g-card { background: #f6f8fa; padding: 14px; border-radius: 8px; border: 1px solid #d0d7de; }
@@ -29,15 +30,12 @@
   </style>
 </head>
 <body>
-
-  <!-- 1. HOME -->
   <div id="vHome" class="card center">
     <h1 style="color:#0969da; margin-top:0;">Group Maker</h1>
     <p style="color:#57606a; margin-bottom:24px;">Create fair random groups with smart separation rules.</p>
     <button class="btn blue" style="font-size:18px; padding:14px 28px;" onclick="showProjects()">Open Projects</button>
   </div>
 
-  <!-- 2. PROJECT MENU -->
   <div id="vMenu" class="hidden">
     <div class="bar">
       <h2 style="margin:0;">My Projects</h2>
@@ -46,7 +44,6 @@
     <div id="pList"></div>
   </div>
 
-  <!-- 3. EDITOR -->
   <div id="vEdit" class="hidden">
     <div class="bar">
       <button class="btn gray" onclick="showProjects()">← Back</button>
@@ -54,9 +51,22 @@
     </div>
     <div class="card">
       <label style="margin-top:0;">Project Name</label>
-      <input id="pName" placeholder="e.g., Team Split">
+      <input id="pName" placeholder="e.g., Class 1-20 Split">
 
-      <label>Items List <small>Separate with commas or new lines</small></label>
+      <div class="bar" style="margin:14px 0 0;">
+        <label style="margin:0;">Items List <small>Separate with commas or new lines</small></label>
+        <button class="btn gray" onclick="document.getElementById('numBox').classList.toggle('hidden')">+ Add Numbers</button>
+      </div>
+
+      <div id="numBox" class="num-box hidden">
+        <div class="row">
+          <div><small>From</small><input type="number" id="nFrom" value="1"></div>
+          <div><small>To</small><input type="number" id="nTo" value="20"></div>
+          <div style="flex:1.4;"><small>Except (e.g. 5, 12)</small><input id="nSkip" placeholder="5"></div>
+          <button class="btn blue" onclick="addNumbers()">Add</button>
+        </div>
+      </div>
+
       <textarea id="pItems" rows="3" placeholder="1, 2, 3, 4, 5"></textarea>
 
       <div class="row">
@@ -64,22 +74,22 @@
           <label>Keep Apart (Optional) <small>One pair per line (e.g. 2, 4)</small></label>
           <textarea id="pAvoid" rows="2" placeholder="2, 4"></textarea>
         </div>
-        <div style="max-width:130px;">
+        <div style="max-width:120px;">
           <label>Groups</label>
           <input type="number" id="pCount" value="2" min="1">
         </div>
       </div>
 
-      <div class="row" style="margin-top:18px;">
-        <button class="btn blue" style="flex:1;" onclick="makeGroups()">Generate Groups</button>
+      <div class="row" style="margin-top:18px; flex-wrap:wrap;">
+        <button class="btn blue" style="flex:1.2;" onclick="makeGroups()">Generate Groups</button>
         <button id="copyBtn" class="btn gray hidden" style="flex:1;" onclick="copyRes()">Copy Results</button>
+        <button id="expBtn" class="btn green hidden" style="flex:1;" onclick="exportAsProject()">Export Project</button>
       </div>
 
       <div id="msg"></div>
       <div id="out" class="grid"></div>
     </div>
   </div>
-
   <script>
     let projects = JSON.parse(localStorage.getItem('gm_projects')) || [];
     let editId = null, lastGroups = null;
@@ -102,15 +112,27 @@
 
     function openEditor(id = null) {
       editId = id; lastGroups = null;
-      document.getElementById('msg').innerHTML = '';
-      document.getElementById('out').innerHTML = '';
-      document.getElementById('copyBtn').classList.add('hidden');
+      ['msg','out'].forEach(x => document.getElementById(x).innerHTML = '');
+      ['copyBtn','expBtn','numBox'].forEach(x => document.getElementById(x).classList.add('hidden'));
       const p = projects.find(x => x.id === id) || { name: '', items: '', avoid: '', count: 2 };
       document.getElementById('pName').value = p.name;
       document.getElementById('pItems').value = p.items;
       document.getElementById('pAvoid').value = p.avoid;
       document.getElementById('pCount').value = p.count;
       show('vEdit');
+    }
+
+    function addNumbers() {
+      const from = parseInt(document.getElementById('nFrom').value);
+      const to = parseInt(document.getElementById('nTo').value);
+      const skip = document.getElementById('nSkip').value.split(/[\n,]+/).map(s => parseInt(s.trim())).filter(n => !isNaN(n));
+      if (isNaN(from) || isNaN(to) || from > to) return;
+
+      const nums = [];
+      for (let i = from; i <= to; i++) { if (!skip.includes(i)) nums.push(i); }
+      const box = document.getElementById('pItems');
+      const cur = box.value.trim();
+      box.value = cur ? cur + ', ' + nums.join(', ') : nums.join(', ');
     }
 
     function saveProject() {
@@ -127,6 +149,16 @@
       showProjects();
     }
 
+    function exportAsProject() {
+      if (!lastGroups) return;
+      const baseName = document.getElementById('pName').value.trim() || 'Untitled';
+      const formatted = lastGroups.map((g, i) => `Group ${i+1}: ${g.join(', ') || 'Empty'}`).join('\n');
+      const newProj = { id: Date.now().toString(), name: baseName + ' (Export)', items: formatted, avoid: '', count: lastGroups.length };
+      projects.push(newProj);
+      localStorage.setItem('gm_projects', JSON.stringify(projects));
+      openEditor(newProj.id);
+    }
+
     function delProject(id) {
       if (!confirm('Delete this project?')) return;
       projects = projects.filter(x => x.id !== id);
@@ -138,8 +170,9 @@
       const items = document.getElementById('pItems').value.split(/[\n,]+/).map(s=>s.trim()).filter(Boolean);
       const num = parseInt(document.getElementById('pCount').value);
       const avoid = document.getElementById('pAvoid').value.split('\n').map(l=>l.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean)).filter(p=>p.length>=2);
-      const msg = document.getElementById('msg'), out = document.getElementById('out'), copyBtn = document.getElementById('copyBtn');
-      msg.innerHTML = ''; out.innerHTML = ''; copyBtn.classList.add('hidden');
+      const msg = document.getElementById('msg'), out = document.getElementById('out');
+      msg.innerHTML = ''; out.innerHTML = '';
+      ['copyBtn','expBtn'].forEach(x => document.getElementById(x).classList.add('hidden'));
 
       if (!items.length || isNaN(num) || num < 1) {
         msg.innerHTML = `<div class="warn">Enter at least one item and a valid group number.</div>`; return;
@@ -155,7 +188,8 @@
       }
 
       if (!valid) { msg.innerHTML = `<div class="warn">Cannot separate those items with ${num} group(s).</div>`; return; }
-      lastGroups = valid; copyBtn.classList.remove('hidden');
+      lastGroups = valid;
+      ['copyBtn','expBtn'].forEach(x => document.getElementById(x).classList.remove('hidden'));
       out.innerHTML = valid.map((g, i) => `<div class="g-card"><h3>Group ${i+1}</h3><ul>${g.length ? g.map(m=>`<li>${esc(m)}</li>`).join('') : '<li><em>Empty</em></li>'}</ul></div>`).join('');
     }
 
